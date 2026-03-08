@@ -225,12 +225,3 @@ layer10/
 
 ---
 
-## Key design notes
-
-**Bitemporal tracking** — Every claim has `valid_from` / `valid_to` timestamps (when it was true in the real world) and `asserted_at` (when the source artifact was written). This lets you query the graph at any point in time and get historically accurate answers.
-
-**Claim superseding** — Single-value predicates (e.g. `assigned_to`, `status`) automatically supersede older claims when a new one is asserted. Multi-value predicates (e.g. `has_label`, `mentions`) accumulate — multiple can be true simultaneously.
-
-**Predicate whitelist** — Both the extractor and the resolver enforce the same hard whitelist of allowed predicates. Any claim with an out-of-whitelist predicate is rejected before it reaches the DB.
-
-**Entity canonicalization** — Users and Issues are matched by exact name only (a typo never merges two people). Concepts are fuzzy-matched using difflib to consolidate near-duplicates like "session" / "sessions".
