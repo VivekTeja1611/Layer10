@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Layer10 · Graph Explorer</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --bg: #0d0f14;
+            --bg2: #13161e;
+            --bg3: #1a1e28;
+            --border: #252b3a;
+            --border2: #2e3548;
+            --green: #3dffa0;
+            --blue: #5b9cf6;
+            --amber: #f5a623;
+            --red: #ff5c5c;
+            --purple: #b47dff;
+            --text: #dde1ec;
+            --text2: #8b93a8;
+            --text3: #555e74;
+            --mono: 'IBM Plex Mono', monospace;
+            --sans: 'IBM Plex Sans', sans-serif;
+            --panel-w: 440px;
+            --left-w: 52px;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ═══════════════════════════════
+   LEFT ICON RAIL
+═══════════════════════════════ */
+        #rail {
+            width: var(--left-w);
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 12px 0;
+            gap: 4px;
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        .rail-logo {
+            font-family: var(--mono);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--green);
+            letter-spacing: -1px;
+            padding: 8px 0 12px;
+            border-bottom: 1px solid var(--border);
+            width: 100%;
+            text-align: center;
+        }
+
+        .rail-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text3);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.15s;
+            position: relative;
+        }
+
+        .rail-btn:hover,
+        .rail-btn.active {
+            background: var(--bg3);
+            border-color: var(--border2);
+            color: var(--text);
+        }
+
+        .rail-btn.active {
+            color: var(--green);
+            border-color: var(--green);
+        }
+
+        .rail-sep {
+            width: 28px;
+            height: 1px;
+            background: var(--border);
+            margin: 4px 0;
+        }
+
+        .rail-spacer {
+            flex: 1;
+        }
+
+        /* ═══════════════════════════════
+   FLYOUT PANELS (left side)
+═══════════════════════════════ */
+        #flyout {
+            width: 300px;
+            background: var(--bg2);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+            transition: width 0.2s ease;
+        }
+
+        #flyout.collapsed {
+            width: 0;
+        }
+
+        .flyout-section {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .flyout-section.visible {
+            display: flex;
+        }
+
+        .flyout-header {
+            padding: 16px 16px 10px;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .flyout-header h2 {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            color: var(--text2);
+            text-transform: uppercase;
+        }
+
+        .flyout-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+
+        .flyout-body::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .flyout-body::-webkit-scrollbar-thumb {
+            background: var(--border2);
+            border-radius: 2px;
+        }
+
+        /* Search */
+        .search-field {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .search-field input {
+            flex: 1;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .search-field input:focus {
+            border-color: var(--blue);
+        }
+
+        .search-field input::placeholder {
+            color: var(--text3);
+        }
+
+        .search-field button {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 0 12px;
+            font-family: var(--sans);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: opacity 0.15s;
+        }
+
+        .search-field button:hover {
+            opacity: 0.85;
+        }
+
+        .search-field button.amber {
+            background: var(--amber);
+            color: #000;
+        }
+
+        /* Filter sliders */
+        .filter-group {
+            margin-bottom: 14px;
+        }
+
+        .filter-label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text2);
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .filter-label span {
+            color: var(--amber);
+            font-family: var(--mono);
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--blue);
+            cursor: pointer;
+        }
+
+        select.filter-select {
+            width: 100%;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type=date].filter-date {
+            width: 100%;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        .apply-btn {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--green);
+            color: var(--green);
+            font-family: var(--sans);
+            font-weight: 700;
+            font-size: 11px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            padding: 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s;
+            margin-top: 4px;
+        }
+
+        .apply-btn:hover {
+            background: rgba(61, 255, 160, 0.08);
+        }
+
+        /* Legend */
+        .legend-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 4px 0;
+        }
+
+        .legend-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: var(--text2);
+        }
+
+        .legend-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-count {
+            margin-left: auto;
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text3);
+        }
+
+        /* ═══════════════════════════════
+   GRAPH AREA
+═══════════════════════════════ */
+        #graph-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: var(--bg);
+            background-image: radial-gradient(circle at 1px 1px, var(--bg3) 1px, transparent 0);
+            background-size: 28px 28px;
+        }
+
+        #graph-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .link-line {
+            stroke: var(--border2);
+            stroke-width: 1.5px;
+            fill: none;
+            marker-end: url(#arrow);
+        }
+
+        .link-line.hl {
+            stroke: var(--blue);
+            stroke-width: 2px;
+            stroke-opacity: 1;
+        }
+
+        .link-line.dim {
+            stroke-opacity: 0.15;
+        }
+
+        .edge-label {
+            font-family: var(--mono);
+            font-size: 8px;
+            fill: var(--text3);
+            pointer-events: none;
+            text-anchor: middle;
+        }
+
+        .edge-label.hl {
+            fill: var(--blue);
+            font-size: 9px;
+        }
+
+        .node-group {
+            cursor: pointer;
+        }
+
+        .node-circle {
+            stroke: var(--bg);
+            stroke-width: 2px;
+            transition: stroke-width 0.1s;
+        }
+
+        .node-circle:hover,
+        .node-circle.sel {
+            stroke: #fff;
+            stroke-width: 3px;
+        }
+
+        .node-circle.dim {
+            opacity: 0.25;
+        }
+
+        .node-label {
+            font-family: var(--mono);
+            font-size: 9px;
+            fill: var(--text3);
+            pointer-events: none;
+        }
+
+        .node-label.sel {
+            fill: var(--text);
+        }
+
+        /* Graph toolbar */
+        #graph-toolbar {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .gt-btn {
+            width: 30px;
+            height: 30px;
+            background: var(--bg2);
+            border: 1px solid var(--border2);
+            color: var(--text2);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+
+        .gt-btn:hover {
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        #graph-status-bar {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .status-chip {
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            color: var(--text2);
+            font-family: var(--mono);
+            font-size: 9px;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        .status-chip b {
+            color: var(--text);
+        }
+
+        /* ═══════════════════════════════
+   RIGHT DETAIL PANEL
+═══════════════════════════════ */
+        #detail-panel {
+            width: var(--panel-w);
+            background: var(--bg2);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+            transition: width 0.2s ease;
+        }
+
+        #detail-panel.collapsed {
+            width: 0;
+        }
+
+        /* Panel tabs */
+        #panel-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            background: var(--bg2);
+        }
+
+        .ptab {
+            flex: 1;
+            padding: 11px 6px;
+            text-align: center;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--text3);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.15s;
+        }
+
+        .ptab:hover {
+            color: var(--text2);
+        }
+
+        .ptab.active {
+            color: var(--green);
+            border-bottom-color: var(--green);
+        }
+
+        .ptab .badge-dot {
+            display: inline-block;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--amber);
+            margin-left: 4px;
+            vertical-align: middle;
+            opacity: 0;
+        }
+
+        .ptab .badge-dot.show {
+            opacity: 1;
+        }
+
+        #panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        #panel-content::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        #panel-content::-webkit-scrollbar-thumb {
+            background: var(--border2);
+            border-radius: 2px;
+        }
+
+        /* ── Empty state ── */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            color: var(--text3);
+            font-size: 12px;
+            text-align: center;
+            gap: 10px;
+        }
+
+        .empty-icon {
+            font-size: 28px;
+        }
+
+        /* ── Triple display ── */
+        .triple-display {
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .triple-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .triple-subject {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--green);
+            font-family: var(--mono);
+            word-break: break-word;
+        }
+
+        .triple-arrow {
+            color: var(--text3);
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .triple-predicate {
+            background: rgba(91, 156, 246, 0.12);
+            color: var(--blue);
+            border: 1px solid rgba(91, 156, 246, 0.25);
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-family: var(--mono);
+            font-size: 13px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .triple-object {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--amber);
+            font-family: var(--mono);
+            word-break: break-word;
+        }
+
+        /* ── Claim meta chips ── */
+        .meta-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .meta-chip {
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text2);
+        }
+
+        .meta-chip.green {
+            background: rgba(61, 255, 160, 0.08);
+            border-color: rgba(61, 255, 160, 0.2);
+            color: var(--green);
+        }
+
+        .meta-chip.red {
+            background: rgba(255, 92, 92, 0.08);
+            border-color: rgba(255, 92, 92, 0.2);
+            color: var(--red);
+        }
+
+        .meta-chip.amber {
+            background: rgba(245, 166, 35, 0.08);
+            border-color: rgba(245, 166, 35, 0.2);
+            color: var(--amber);
+        }
+
+        /* ── Evidence ── */
+        .evidence-heading {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--text2);
+            margin: 20px 0 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .evidence-heading::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .evidence-card {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .evidence-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px;
+        }
+
+        .ev-author {
+            font-weight: 600;
+            color: var(--blue);
+            font-family: var(--mono);
+        }
+
+        .ev-date {
+            color: var(--text3);
+            font-family: var(--mono);
+            font-size: 10px;
+        }
+
+        .ev-artifact {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            background: var(--bg2);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .evidence-text {
+            padding: 14px;
+            font-size: 13px;
+            line-height: 1.75;
+            color: var(--text);
+            font-family: var(--sans);
+            border-left: 3px solid var(--blue);
+            margin: 0;
+            background: rgba(91, 156, 246, 0.03);
+        }
+
+        /* ── Edit form ── */
+        .edit-form {
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 12px;
+        }
+
+        .edit-form h4 {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text2);
+            margin-bottom: 12px;
+        }
+
+        .edit-row {
+            margin-bottom: 10px;
+        }
+
+        .edit-label {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text3);
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .edit-select {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .edit-select:focus {
+            border-color: var(--blue);
+        }
+
+        .edit-btns {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-save {
+            flex: 1;
+            background: var(--green);
+            color: #000;
+            border: none;
+            padding: 8px;
+            border-radius: 6px;
+            font-family: var(--sans);
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+
+        .btn-save:hover {
+            opacity: 0.85;
+        }
+
+        .btn-cancel {
+            background: transparent;
+            border: 1px solid var(--border2);
+            color: var(--text2);
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-family: var(--sans);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-cancel:hover {
+            border-color: var(--red);
+            color: var(--red);
+        }
+
+        .btn-edit {
+            background: transparent;
+            border: 1px solid var(--border2);
+            color: var(--text2);
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-top: 12px;
+        }
+
+        .btn-edit:hover {
+            border-color: var(--amber);
+            color: var(--amber);
+        }
+
+        .save-msg {
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 6px 10px;
+            border-radius: 5px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .save-msg.ok {
+            background: rgba(61, 255, 160, 0.1);
+            color: var(--green);
+            display: block;
+        }
+
+        .save-msg.err {
+            background: rgba(255, 92, 92, 0.1);
+            color: var(--red);
+            display: block;
+        }
+
+        /* ── Node detail ── */
+        .node-detail-card {
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 16px;
+        }
+
+        .node-name {
+            font-size: 22px;
+            font-weight: 700;
+            font-family: var(--mono);
+            color: var(--green);
+            word-break: break-word;
+            margin-bottom: 8px;
+        }
+
+        .node-type-badge {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            font-family: var(--mono);
+            margin-bottom: 14px;
+        }
+
+        .kv-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        .kv-table td {
+            padding: 4px 0;
+            font-size: 11px;
+            vertical-align: top;
+        }
+
+        .kv-table td:first-child {
+            color: var(--text3);
+            font-family: var(--mono);
+            width: 80px;
+            padding-right: 12px;
+        }
+
+        .kv-table td:last-child {
+            color: var(--text2);
+            font-family: var(--mono);
+        }
+
+        /* ── Edge rows ── */
+        .edge-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 16px;
+        }
+
+        .edge-row {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: border-color 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+        }
+
+        .edge-row:hover {
+            border-color: var(--blue);
+        }
+
+        .edge-pred {
+            font-family: var(--mono);
+            color: var(--blue);
+            font-size: 10px;
+            flex-shrink: 0;
+        }
+
+        .edge-target {
+            color: var(--text);
+            font-weight: 600;
+            font-family: var(--mono);
+        }
+
+        .edge-dir {
+            color: var(--text3);
+            font-size: 10px;
+            flex-shrink: 0;
+        }
+
+        /* ── Claims mini list ── */
+        .claim-row {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            cursor: pointer;
+            transition: border-color 0.15s;
+            margin-bottom: 6px;
+        }
+
+        .claim-row:hover {
+            border-color: var(--green);
+        }
+
+        .claim-row-triple {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 4px;
+        }
+
+        .cr-subj {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        .cr-pred {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--blue);
+            background: rgba(91, 156, 246, 0.1);
+            padding: 1px 6px;
+            border-radius: 10px;
+        }
+
+        .cr-obj {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--amber);
+            font-weight: 600;
+        }
+
+        .cr-meta {
+            font-family: var(--mono);
+            font-size: 9px;
+            color: var(--text3);
+            display: flex;
+            gap: 10px;
+        }
+
+        .cr-excerpt {
+            font-size: 11px;
+            color: var(--text2);
+            line-height: 1.5;
+            margin-top: 6px;
+            border-left: 2px solid var(--border2);
+            padding-left: 8px;
+            /* clamp to 2 lines */
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* ── Section heading ── */
+        .section-h {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--text2);
+            margin: 18px 0 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-h::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        /* ── Back button ── */
+        .back-btn {
+            background: none;
+            border: 1px solid var(--border2);
+            color: var(--text3);
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-bottom: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .back-btn:hover {
+            border-color: var(--text2);
+            color: var(--text);
+        }
+
+        /* ── Browse claims ── */
+        .browse-controls {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .browse-controls input {
+            flex: 1;
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 7px 10px;
+            border-radius: 6px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+
+        .browse-controls input:focus {
+            border-color: var(--blue);
+        }
+
+        .browse-controls input::placeholder {
+            color: var(--text3);
+        }
+
+        .browse-controls select {
+            background: var(--bg3);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 7px 8px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .browse-count {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--text3);
+            margin-bottom: 10px;
+        }
+
+        .load-more-btn {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--border2);
+            color: var(--text2);
+            font-family: var(--sans);
+            font-size: 11px;
+            padding: 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-top: 6px;
+        }
+
+        .load-more-btn:hover {
+            border-color: var(--blue);
+            color: var(--blue);
+        }
+
+        /* ── Tooltip ── */
+        #tooltip {
+            position: fixed;
+            background: var(--bg2);
+            border: 1px solid var(--border2);
+            border-radius: 6px;
+            padding: 7px 12px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--text);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 1000;
+            max-width: 220px;
+        }
+
+        #tooltip.vis {
+            opacity: 1;
+        }
+
+        /* ── Notification toast ── */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--bg2);
+            border: 1px solid var(--border2);
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 12px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            z-index: 2000;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: all 0.2s;
+            pointer-events: none;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #toast.ok {
+            border-left: 3px solid var(--green);
+        }
+
+        #toast.error {
+            border-left: 3px solid var(--red);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ═══ LEFT RAIL ═══ -->
+    <div id="rail">
+        <div class="rail-logo">L10</div>
+        <button class="rail-btn active" id="rb-search" onclick="toggleFlyout('search')" title="Search">⌕</button>
+        <button class="rail-btn" id="rb-filter" onclick="toggleFlyout('filter')" title="Filters">⚙</button>
+        <button class="rail-btn" id="rb-legend" onclick="toggleFlyout('legend')" title="Legend">◎</button>
+        <div class="rail-sep"></div>
+        <div class="rail-spacer"></div>
+        <button class="rail-btn" id="rb-panel" onclick="toggleDetailPanel()" title="Toggle detail panel">▶</button>
+    </div>
+
+    <!-- ═══ FLYOUT ═══ -->
+    <div id="flyout">
+
+        <!-- Search -->
+        <div id="fs-search" class="flyout-section visible">
+            <div class="flyout-header">
+                <h2>Search Claims</h2>
+            </div>
+            <div class="flyout-body">
+                <div class="search-field">
+                    <input id="search-input" placeholder="entities, predicates…" />
+                    <button onclick="doSearch()">Go</button>
+                </div>
+                <div class="search-field">
+                    <input id="dsl-input" placeholder="User -> states -> ?" style="font-size:10px;" />
+                    <button class="amber" onclick="doDSL()">DSL</button>
+                </div>
+                <p style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.6;">
+                    Keyword search or use DSL pattern:<br>
+                    <code style="color:var(--amber)">Subject -> predicate -> ?</code>
+                </p>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div id="fs-filter" class="flyout-section">
+            <div class="flyout-header">
+                <h2>Filters</h2>
+            </div>
+            <div class="flyout-body">
+                <div class="filter-group">
+                    <div class="filter-label">Min Confidence <span id="conf-val-lbl">0.5</span></div>
+                    <input type="range" id="filter-conf" min="0" max="1" step="0.05" value="0.5"
+                        oninput="document.getElementById('conf-val-lbl').textContent=this.value" />
+                </div>
+                <div class="filter-group">
+                    <div class="filter-label">Max Nodes</div>
+                    <select id="filter-limit" class="filter-select">
+                        <option value="100">100</option>
+                        <option value="300" selected>300</option>
+                        <option value="1000">1000</option>
+                        <option value="all">Unlimited</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <div class="filter-label">Time Travel</div>
+                    <input type="date" id="filter-date" class="filter-date" max="2027-01-01" />
+                </div>
+                <button class="apply-btn" onclick="loadAll()">Apply Filters</button>
+            </div>
+        </div>
+
+        <!-- Legend -->
+        <div id="fs-legend" class="flyout-section">
+            <div class="flyout-header">
+                <h2>Node Types</h2>
+            </div>
+            <div class="flyout-body">
+                <div class="legend-list">
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#3dffa0"></div> Issue
+                        <span class="legend-count" id="lc-Issue">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#5b9cf6"></div> User
+                        <span class="legend-count" id="lc-User">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#f5a623"></div> Status
+                        <span class="legend-count" id="lc-Status">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#b47dff"></div> Boolean
+                        <span class="legend-count" id="lc-Boolean">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#555e74"></div> Concept
+                        <span class="legend-count" id="lc-Concept">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#ff9f5c"></div> Repository
+                        <span class="legend-count" id="lc-Repository">—</span>
+                    </div>
+                    <div class="legend-row">
+                        <div class="legend-dot" style="background:#ff5c94"></div> Label
+                        <span class="legend-count" id="lc-Label">—</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ GRAPH ═══ -->
+    <div id="graph-area">
+        <svg id="graph-svg"></svg>
+        <div id="graph-toolbar">
+            <button class="gt-btn" onclick="zoomIn()" title="Zoom in">+</button>
+            <button class="gt-btn" onclick="zoomOut()" title="Zoom out">−</button>
+            <button class="gt-btn" onclick="resetZoom()" title="Reset">⊙</button>
+            <button class="gt-btn" onclick="fitGraph()" title="Fit">⤢</button>
+        </div>
+        <div id="graph-status-bar">
+            <div class="status-chip">nodes <b id="st-nodes">—</b></div>
+            <div class="status-chip">edges <b id="st-edges">—</b></div>
+            <div class="status-chip" id="st-msg">Loading…</div>
+        </div>
+    </div>
+
+    <!-- ═══ RIGHT DETAIL PANEL ═══ -->
+    <div id="detail-panel">
+        <div id="panel-tabs">
+            <div class="ptab active" data-ptab="selected" onclick="switchPTab('selected')"
+                title="Deep dive into clicked node or claim">
+                DETAIL <span class="badge-dot" id="pd-selected"></span>
+            </div>
+            <div class="ptab" data-ptab="results" onclick="switchPTab('results')" title="Search & DSL query results">
+                SEARCH <span class="badge-dot" id="pd-results"></span>
+            </div>
+            <div class="ptab" data-ptab="browse" onclick="switchPTab('browse')" title="Browse all claims in the DB">
+                ALL CLAIMS
+            </div>
+        </div>
+
+        <div id="panel-content">
+            <div class="empty-state">
+                <div class="empty-icon">◎</div>
+                <div style="line-height:1.8">
+                    <b style="color:var(--text2)">DETAIL</b> shows deep info<br>
+                    Click a <span style="color:var(--green)">node</span> → see edges &amp; claims<br>
+                    Click a <span style="color:var(--amber)">claim row</span> → see full evidence<br><br>
+                    <span style="color:var(--text3);font-size:10px">Use SEARCH tab to find claims<br>Use ALL CLAIMS tab
+                        to browse everything</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tooltip"></div>
+    <div id="toast"></div>
+
+    <script>
+        // ═══════════════════════════════════════════════════════
+        //  STATE
+        // ═══════════════════════════════════════════════════════
+        let G = { nodes: [], edges: [] };
+        let allClaims = [];
+        let allEntities = [];
+        let simulation, svgZoom;
+        let selectedNodeId = null;
+        let activePTab = 'selected';
+        let viewStack = [];
+
+        const NODE_COLORS = {
+            Issue: '#3dffa0', User: '#5b9cf6', Status: '#f5a623',
+            Boolean: '#b47dff', Repository: '#ff9f5c', Label: '#ff5c94'
+        };
+        function nodeColor(t) { return NODE_COLORS[t] || '#555e74'; }
+
+        // ═══════════════════════════════════════════════════════
+        //  HELPERS
+        // ═══════════════════════════════════════════════════════
+        function esc(s) {
+            return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function fmtDate(ts) {
+            if (!ts) return '—';
+            try { return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+            catch { return ts; }
+        }
+        function showToast(msg, type = 'ok') {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.className = 'show ' + type;
+            setTimeout(() => t.className = '', 2500);
+        }
+        function setContent(html) { document.getElementById('panel-content').innerHTML = html; }
+
+        // ═══════════════════════════════════════════════════════
+        //  LAYOUT / FLYOUT
+        // ═══════════════════════════════════════════════════════
+        let activeFlyout = 'search';
+        function toggleFlyout(id) {
+            const f = document.getElementById('flyout');
+            document.querySelectorAll('.flyout-section').forEach(s => s.classList.remove('visible'));
+            document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+            if (activeFlyout === id) {
+                f.classList.toggle('collapsed');
+                if (f.classList.contains('collapsed')) { activeFlyout = null; return; }
+            } else {
+                f.classList.remove('collapsed');
+            }
+            document.getElementById('fs-' + id).classList.add('visible');
+            document.getElementById('rb-' + id).classList.add('active');
+            activeFlyout = id;
+        }
+
+        function toggleDetailPanel() {
+            document.getElementById('detail-panel').classList.toggle('collapsed');
+            const rb = document.getElementById('rb-panel');
+            rb.textContent = document.getElementById('detail-panel').classList.contains('collapsed') ? '◀' : '▶';
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  PANEL TABS
+        // ═══════════════════════════════════════════════════════
+        function switchPTab(tab) {
+            activePTab = tab;
+            document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`[data-ptab="${tab}"]`).classList.add('active');
+            document.getElementById('pd-' + tab).classList.remove('show');
+            if (tab === 'browse') { renderBrowse(); }
+            else if (tab === 'selected' && selectedNodeId) {
+                const node = G.nodes.find(n => n.id === selectedNodeId);
+                if (node) renderNodeDetail(node);
+            } else if (tab === 'selected') {
+                setContent('<div class="empty-state"><div class="empty-icon">◎</div><div>Click a node on the graph</div></div>');
+            }
+        }
+        function notifyPTab(tab) {
+            if (activePTab !== tab) document.getElementById('pd-' + tab).classList.add('show');
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  SEARCH
+        // ═══════════════════════════════════════════════════════
+        document.getElementById('search-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+        document.getElementById('dsl-input').addEventListener('keydown', e => { if (e.key === 'Enter') doDSL(); });
+
+        async function doSearch() {
+            const q = document.getElementById('search-input').value.trim();
+            if (!q) return;
+            switchPTab('results');
+            setContent('<div class="empty-state"><div class="empty-icon">⋯</div><div>Searching…</div></div>');
+            try {
+                const res = await fetch(`/retrieve?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                renderSearchResults(data.results || []);
+            } catch {
+                setContent('<div class="empty-state"><div class="empty-icon">⚠</div><div>API unavailable</div></div>');
+            }
+        }
+
+        async function doDSL() {
+            const q = document.getElementById('dsl-input').value.trim();
+            if (!q) return;
+            switchPTab('results');
+            setContent('<div class="empty-state"><div class="empty-icon">⋯</div><div>Running DSL…</div></div>');
+            try {
+                const res = await fetch('/query/dsl', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query: q })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    setContent(`<div class="empty-state"><div class="empty-icon">✕</div><div style="color:var(--red)">${esc(data.error)}</div></div>`);
+                    return;
+                }
+                const enriched = await Promise.all(data.results.map(async r => {
+                    try {
+                        const cr = await fetch(`/claim/${r.id}`);
+                        return await cr.json();
+                    } catch {
+                        return { claim_id: r.id, subject: r.subject, predicate: r.predicate, object: r.object, status: 'active', confidence: null, evidence: [] };
+                    }
+                }));
+                renderSearchResults(enriched);
+            } catch {
+                setContent('<div class="empty-state"><div class="empty-icon">⚠</div><div>API unavailable</div></div>');
+            }
+        }
+
+        function renderSearchResults(results) {
+            if (!results.length) {
+                setContent('<div class="empty-state"><div class="empty-icon">∅</div><div>No claims found</div></div>');
+                return;
+            }
+
+            // Group by predicate for clarity
+            const byPred = {};
+            results.forEach(r => {
+                const k = r.predicate || 'unknown';
+                if (!byPred[k]) byPred[k] = [];
+                byPred[k].push(r);
+            });
+
+            let html = `<div class="browse-count">${results.length} claim${results.length !== 1 ? 's' : ''} — click any to inspect</div>`;
+
+            for (const [pred, claims] of Object.entries(byPred)) {
+                html += `<div class="section-h" style="margin-top:14px">${pred} <span style="color:var(--text3);font-weight:400">(${claims.length})</span></div>`;
+                html += claims.map(r => claimRowHtml(r, true)).join('');
+            }
+
+            setContent(html);
+            notifyPTab('results');
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  BROWSE TAB
+        // ═══════════════════════════════════════════════════════
+        let browseQuery = '';
+        let browsePred = 'all';
+        let browseShown = 30;
+
+        function renderBrowse() {
+            const q = browseQuery.toLowerCase();
+            const filtered = allClaims.filter(c => {
+                if (browsePred !== 'all' && c.predicate !== browsePred) return false;
+                if (q) {
+                    const subjEnt = allEntities.find(e => e.id === c.subject_id);
+                    const objEnt  = allEntities.find(e => e.id === c.object_id);
+                    const subjName = subjEnt ? subjEnt.name : c.subject_id;
+                    const objName  = objEnt  ? objEnt.name  : c.object_id;
+                    const s = (subjName + ' ' + c.predicate + ' ' + objName).toLowerCase();
+                    if (!s.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const preds = [...new Set(allClaims.map(c => c.predicate))].sort();
+            const predOptions = ['all', ...preds].map(p =>
+                `<option value="${esc(p)}" ${p === browsePred ? 'selected' : ''}>${esc(p === 'all' ? 'All predicates' : p)}</option>`
+            ).join('');
+
+            // Count by status
+            const active = filtered.filter(c => c.status === 'active').length;
+            const other = filtered.length - active;
+
+            const shown = filtered.slice(0, browseShown);
+            const claimsHtml = shown.map(c => {
+                const subjEnt = allEntities.find(e => e.id === c.subject_id);
+                const objEnt = allEntities.find(e => e.id === c.object_id);
+                const r = {
+                    claim_id: c.id,
+                    subject: subjEnt ? subjEnt.name : c.subject_id,
+                    predicate: c.predicate,
+                    object: objEnt ? objEnt.name : c.object_id,
+                    status: c.status,
+                    confidence: c.confidence,
+                    evidence: c.evidence || [],
+                };
+                return claimRowHtml(r, true);
+            }).join('');
+
+            setContent(`
+    <div class="browse-controls">
+      <input id="browse-q" placeholder="filter…" value="${esc(browseQuery)}" oninput="browseFilter(this.value)" />
+      <select onchange="browsePredFilter(this.value)">${predOptions}</select>
+    </div>
+    <div class="meta-row" style="margin-bottom:10px">
+      <span class="meta-chip green">${active} active</span>
+      ${other > 0 ? `<span class="meta-chip red">${other} superseded</span>` : ''}
+      <span class="meta-chip">${filtered.length} total</span>
+    </div>
+    ${claimsHtml}
+    ${filtered.length > browseShown
+                    ? `<button class="load-more-btn" onclick="browseLoadMore()">Load ${Math.min(30, filtered.length - browseShown)} more</button>`
+                    : ''}
+  `);
+        }
+
+        function browseFilter(v) { browseQuery = v; browseShown = 30; renderBrowse(); }
+        function browsePredFilter(v) { browsePred = v; browseShown = 30; renderBrowse(); }
+        function browseLoadMore() { browseShown += 30; renderBrowse(); }
+
+        // ═══════════════════════════════════════════════════════
+        //  CLAIM ROW HTML (shared between search results + browse)
+        // ═══════════════════════════════════════════════════════
+        function claimRowHtml(r, showExcerpt = true) {
+            const statusClass = r.status === 'active' ? 'green' : 'red';
+            const conf = r.confidence != null ? r.confidence.toFixed(2) : '—';
+            const evs = r.evidence || [];
+            // Find a non-fallback excerpt: skip excerpts that look like artifact[:200] preamble
+            const goodEv = evs.find(ev => ev.text_excerpt && !ev.text_excerpt.startsWith('[') && ev.text_excerpt.length > 20)
+                || evs[0];
+            const excerpt = goodEv ? goodEv.text_excerpt : null;
+            return `
+    <div class="claim-row" onclick="loadAndShowClaim('${esc(r.claim_id)}')">
+      <div class="claim-row-triple">
+        <span class="cr-subj">${esc(r.subject)}</span>
+        <span class="cr-pred">${esc(r.predicate)}</span>
+        <span class="cr-obj">${esc(r.object)}</span>
+      </div>
+      <div class="cr-meta">
+        <span class="meta-chip ${statusClass}" style="font-size:9px;padding:1px 6px;">${esc(r.status)}</span>
+        <span>conf ${conf}</span>
+        <span>${evs.length} evidence</span>
+      </div>
+      ${showExcerpt && excerpt ? `<div class="cr-excerpt">${esc(excerpt)}</div>` : ''}
+    </div>`;
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  CLAIM DETAIL
+        // ═══════════════════════════════════════════════════════
+        async function loadAndShowClaim(claimId) {
+            try {
+                const res = await fetch(`/claim/${claimId}`);
+                const data = await res.json();
+                if (data.error) { showToast('Claim not found', 'error'); return; }
+                // Activate the DETAIL tab directly — avoid calling switchPTab which would
+                // trigger renderNodeDetail and wipe the content we're about to render.
+                activePTab = 'selected';
+                document.querySelectorAll('.ptab').forEach(t => t.classList.remove('active'));
+                document.querySelector('[data-ptab="selected"]').classList.add('active');
+                document.getElementById('pd-selected').classList.remove('show');
+                renderClaimDetail(data);
+            } catch {
+                showToast('API unavailable', 'error');
+            }
+        }
+
+        function renderClaimDetail(claim) {
+            const statusClass = claim.status === 'active' ? 'green' : 'red';
+            const conf = claim.confidence != null ? `conf ${claim.confidence.toFixed(3)}` : '';
+            const evs = [...(claim.evidence || [])].sort((a, b) => (b.timestamp || '') > (a.timestamp || '') ? 1 : -1);
+
+            const evidenceHtml = evs.length === 0
+                ? '<div style="color:var(--text3);font-size:12px;padding:8px 0">No evidence snippets stored.</div>'
+                : evs.map(ev => `
+        <div class="evidence-card">
+          <div class="evidence-meta">
+            <div>
+              <span class="ev-author">${esc(ev.author || 'unknown')}</span>
+              <span class="ev-date" style="margin-left:8px">${fmtDate(ev.timestamp)}</span>
+            </div>
+            <span class="ev-artifact">${esc((ev.artifact_id || '').slice(0, 8))}…</span>
+          </div>
+          <blockquote class="evidence-text">${esc(ev.text_excerpt)}</blockquote>
+        </div>`).join('');
+
+            const PREDICATES = ['mentions', 'relates_to', 'depends_on', 'fixes', 'introduces', 'describes',
+                'created_by', 'belongs_to', 'discusses', 'proposes', 'questions', 'suggests', 'critiques', 'warns', 'states'];
+            const predOptions = PREDICATES.map(p =>
+                `<option value="${p}" ${p === claim.predicate ? 'selected' : ''}>${p}</option>`).join('');
+
+            // Push BEFORE building HTML so the back-button condition is evaluated correctly
+            viewStack.push({ type: 'claim', data: claim });
+
+            setContent(`
+    ${(viewStack.length > 1 || selectedNodeId) ? `<button class="back-btn" onclick="goBack()">← Back</button>` : ''}
+
+    <div class="triple-display">
+      <div class="triple-row">
+        <span class="triple-subject">${esc(claim.subject)}</span>
+        <span class="triple-arrow">—</span>
+        <span class="triple-predicate">${esc(claim.predicate)}</span>
+        <span class="triple-arrow">→</span>
+        <span class="triple-object">${esc(claim.object)}</span>
+      </div>
+    </div>
+
+    <div class="meta-row">
+      <span class="meta-chip ${statusClass}">${esc(claim.status)}</span>
+      ${conf ? `<span class="meta-chip amber">${conf}</span>` : ''}
+      <span class="meta-chip">${fmtDate(claim.valid_from)}</span>
+      <span class="meta-chip">${claim.valid_to ? fmtDate(claim.valid_to) : '∞ present'}</span>
+    </div>
+
+    <div class="evidence-heading">${evs.length} Evidence Snippet${evs.length !== 1 ? 's' : ''}</div>
+    ${evidenceHtml}
+
+    <button class="btn-edit" onclick="toggleEditForm('${esc(claim.claim_id)}')">✎ Edit Claim</button>
+
+    <div class="edit-form" id="edit-form-${esc(claim.claim_id)}" style="display:none">
+      <h4>Edit Claim</h4>
+      <div class="edit-row">
+        <div class="edit-label">Status</div>
+        <select id="ef-status-${esc(claim.claim_id)}" class="edit-select">
+          <option value="active" ${claim.status === 'active' ? 'selected' : ''}>active</option>
+          <option value="superseded" ${claim.status === 'superseded' ? 'selected' : ''}>superseded</option>
+          <option value="rejected" ${claim.status === 'rejected' ? 'selected' : ''}>rejected</option>
+        </select>
+      </div>
+      <div class="edit-row">
+        <div class="edit-label">Correct Predicate</div>
+        <select id="ef-pred-${esc(claim.claim_id)}" class="edit-select">
+          ${predOptions}
+        </select>
+      </div>
+      <div class="edit-btns">
+        <button class="btn-save" onclick="submitFeedback('${esc(claim.claim_id)}')">Save</button>
+        <button class="btn-cancel" onclick="toggleEditForm('${esc(claim.claim_id)}')">Cancel</button>
+      </div>
+      <div class="save-msg" id="ef-msg-${esc(claim.claim_id)}"></div>
+    </div>
+  `);
+        }
+
+        window.toggleEditForm = function (id) {
+            const f = document.getElementById(`edit-form-${id}`);
+            f.style.display = f.style.display === 'none' ? 'block' : 'none';
+        };
+
+        window.submitFeedback = async function (claimId) {
+            const status = document.getElementById(`ef-status-${claimId}`).value;
+            const pred = document.getElementById(`ef-pred-${claimId}`).value;
+            const msgEl = document.getElementById(`ef-msg-${claimId}`);
+            msgEl.className = 'save-msg';
+            msgEl.textContent = '';
+            try {
+                const res = await fetch(`/claims/${claimId}/feedback`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status, correct_predicate: pred })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    msgEl.className = 'save-msg ok';
+                    msgEl.textContent = '✓ Saved';
+                    showToast('Claim updated', 'ok');
+                    // refresh claim display
+                    await loadAndShowClaim(claimId);
+                } else {
+                    msgEl.className = 'save-msg err';
+                    msgEl.textContent = data.error || 'Save failed';
+                }
+            } catch {
+                msgEl.className = 'save-msg err';
+                msgEl.textContent = 'API unavailable';
+            }
+        };
+
+        // ═══════════════════════════════════════════════════════
+        //  NODE DETAIL
+        // ═══════════════════════════════════════════════════════
+        function renderNodeDetail(d) {
+            const outEdges = G.edges.filter(e => (e.source.id || e.source) === d.id);
+            const inEdges = G.edges.filter(e => (e.target.id || e.target) === d.id);
+            const nodeClaims = allClaims.filter(c => c.subject_id === d.id || c.object_id === d.id);
+            const col = nodeColor(d.type);
+
+            const typeBadgeStyle = `background:${col}22;color:${col};border:1px solid ${col}44;`;
+
+            const outHtml = outEdges.length
+                ? outEdges.map(e => {
+                    const tid = e.target.id || e.target;
+                    const tn = G.nodes.find(n => n.id === tid);
+                    return `<div class="edge-row" onclick="highlightEdge('${esc(d.id)}','${esc(tid)}')">
+          <span class="edge-dir">→</span>
+          <span class="edge-pred">${esc(e.type)}</span>
+          <span class="edge-target">${esc(tn?.label || tid)}</span>
+        </div>`;
+                }).join('') : '<div style="color:var(--text3);font-size:11px">None</div>';
+
+            const inHtml = inEdges.length
+                ? inEdges.map(e => {
+                    const sid = e.source.id || e.source;
+                    const sn = G.nodes.find(n => n.id === sid);
+                    return `<div class="edge-row" onclick="highlightEdge('${esc(sid)}','${esc(d.id)}')">
+          <span class="edge-dir">←</span>
+          <span class="edge-pred">${esc(e.type)}</span>
+          <span class="edge-target">${esc(sn?.label || sid)}</span>
+        </div>`;
+                }).join('') : '<div style="color:var(--text3);font-size:11px">None</div>';
+
+            const claimsHtml = nodeClaims.length
+                ? nodeClaims.slice(0, 20).map(c => {
+                    const subjEnt = allEntities.find(e => e.id === c.subject_id);
+                    const objEnt = allEntities.find(e => e.id === c.object_id);
+                    return `<div class="claim-row" onclick="loadAndShowClaim('${esc(c.id)}')">
+          <div class="claim-row-triple">
+            <span class="cr-subj">${esc(subjEnt?.name || c.subject_id)}</span>
+            <span class="cr-pred">${esc(c.predicate)}</span>
+            <span class="cr-obj">${esc(objEnt?.name || c.object_id)}</span>
+          </div>
+          <div class="cr-meta">
+            <span>conf ${c.confidence?.toFixed(2) ?? '—'}</span>
+            <span class="meta-chip ${c.status === 'active' ? 'green' : 'red'}" style="font-size:9px;padding:1px 6px;">${esc(c.status)}</span>
+          </div>
+        </div>`;
+                }).join('')
+                + (nodeClaims.length > 20 ? `<div style="color:var(--text3);font-size:10px;padding:4px">+${nodeClaims.length - 20} more — use browse tab</div>` : '')
+                : '<div style="color:var(--text3);font-size:11px">No claims loaded</div>';
+
+            setContent(`
+    <div class="node-detail-card">
+      <div class="node-name">${esc(d.label)}</div>
+      <span class="node-type-badge" style="${typeBadgeStyle}">${esc(d.type)}</span>
+      <table class="kv-table">
+        <tr><td>id</td><td style="color:var(--text3)">${esc(d.id?.slice(0, 16))}…</td></tr>
+        <tr><td>out edges</td><td>${outEdges.length}</td></tr>
+        <tr><td>in edges</td><td>${inEdges.length}</td></tr>
+        <tr><td>claims</td><td>${nodeClaims.length}</td></tr>
+      </table>
+    </div>
+
+    <div class="section-h">${outEdges.length} Outgoing</div>
+    <div class="edge-rows">${outHtml}</div>
+
+    <div class="section-h">${inEdges.length} Incoming</div>
+    <div class="edge-rows">${inHtml}</div>
+
+    <div class="section-h">${nodeClaims.length} Claims — click to inspect</div>
+    ${claimsHtml}
+  `);
+            viewStack = [];
+            selectedNodeId = d.id;
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  NAVIGATION
+        // ═══════════════════════════════════════════════════════
+        window.goBack = function () {
+            viewStack.pop();
+            const prev = viewStack[viewStack.length - 1];
+            if (!prev) {
+                if (selectedNodeId) {
+                    const n = G.nodes.find(n => n.id === selectedNodeId);
+                    if (n) renderNodeDetail(n);
+                } else {
+                    setContent('<div class="empty-state"><div class="empty-icon">◎</div><div>Click a node to inspect it</div></div>');
+                }
+                return;
+            }
+            if (prev.type === 'claim') renderClaimDetail(prev.data);
+        };
+
+        // ═══════════════════════════════════════════════════════
+        //  GRAPH BUILD
+        // ═══════════════════════════════════════════════════════
+        const svg = d3.select('#graph-svg');
+        const W = () => document.getElementById('graph-area').clientWidth;
+        const H = () => document.getElementById('graph-area').clientHeight;
+
+        // Arrow marker
+        svg.append('defs').append('marker')
+            .attr('id', 'arrow').attr('viewBox', '0 -5 10 10').attr('refX', 18).attr('refY', 0)
+            .attr('markerWidth', 6).attr('markerHeight', 6).attr('orient', 'auto')
+            .append('path').attr('d', 'M0,-5L10,0L0,5').attr('fill', '#2e3548');
+
+        const container = svg.append('g');
+        svgZoom = d3.zoom().scaleExtent([0.05, 8])
+            .on('zoom', e => container.attr('transform', e.transform));
+        svg.call(svgZoom);
+
+        function buildGraph() {
+            container.selectAll('*').remove();
+            if (!G.nodes.length) return;
+
+            G.nodes.forEach(n => {
+                n.tier = n.type === 'Repository' ? 0 : n.type === 'Issue' ? 1 : 2;
+            });
+            const cW = W(), cH = H();
+
+            simulation = d3.forceSimulation(G.nodes)
+                .force('link', d3.forceLink(G.edges).id(d => d.id).distance(110))
+                .force('charge', d3.forceManyBody().strength(-700))
+                .force('collide', d3.forceCollide().radius(d => d.type === 'Issue' ? 36 : 22))
+                .force('x', d3.forceX(d => (d.tier * 380) + cW / 4).strength(1.0))
+                .force('y', d3.forceY(cH / 2).strength(0.06));
+
+            const linkG = container.append('g');
+            const links = linkG.selectAll('line').data(G.edges).enter().append('line')
+                .attr('class', 'link-line');
+
+            const labelG = container.append('g');
+            const elabels = labelG.selectAll('text').data(G.edges).enter().append('text')
+                .attr('class', 'edge-label').text(d => d.type);
+
+            const nodeG = container.append('g');
+            const nodes = nodeG.selectAll('g').data(G.nodes).enter().append('g')
+                .attr('class', 'node-group')
+                .call(d3.drag()
+                    .on('start', (ev, d) => { if (!ev.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+                    .on('drag', (ev, d) => { d.fx = ev.x; d.fy = ev.y; })
+                    .on('end', (ev, d) => { if (!ev.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; })
+                );
+
+            nodes.append('circle')
+                .attr('class', 'node-circle')
+                .attr('r', d => d.type === 'Issue' ? 11 : 8)
+                .attr('fill', d => nodeColor(d.type))
+                .on('click', (ev, d) => {
+                    ev.stopPropagation();
+                    highlightNode(d, links, elabels, nodes);
+                    switchPTab('selected');
+                    document.getElementById('detail-panel').classList.remove('collapsed');
+                })
+                .on('mouseover', (ev, d) => {
+                    const t = document.getElementById('tooltip');
+                    t.innerHTML = `<b>${esc(d.label)}</b><br><span style="color:var(--text3)">${esc(d.type)}</span>`;
+                    t.classList.add('vis');
+                })
+                .on('mousemove', ev => {
+                    const t = document.getElementById('tooltip');
+                    t.style.left = (ev.clientX + 14) + 'px';
+                    t.style.top = (ev.clientY - 10) + 'px';
+                })
+                .on('mouseout', () => document.getElementById('tooltip').classList.remove('vis'));
+
+            nodes.append('text').attr('class', 'node-label').attr('dx', d => (d.type === 'Issue' ? 13 : 10)).attr('dy', '.35em').text(d => d.label);
+
+            simulation.on('tick', () => {
+                const repo = G.nodes.find(n => n.type === 'Repository');
+                if (repo) { repo.x = cW / 2; repo.y = cH / 2; }
+                links
+                    .attr('x1', d => d.source.x).attr('y1', d => d.source.y)
+                    .attr('x2', d => d.target.x).attr('y2', d => d.target.y);
+                elabels
+                    .attr('x', d => (d.source.x + d.target.x) / 2)
+                    .attr('y', d => (d.source.y + d.target.y) / 2);
+                nodes.attr('transform', d => `translate(${d.x},${d.y})`);
+            });
+            setTimeout(fitGraph, 900);
+        }
+
+        function highlightNode(d, links, elabels, nodes) {
+            selectedNodeId = d.id;
+            links.attr('class', l =>
+                (l.source.id === d.id || l.target.id === d.id) ? 'link-line hl' : 'link-line dim');
+            elabels.attr('class', l =>
+                (l.source.id === d.id || l.target.id === d.id) ? 'edge-label hl' : 'edge-label');
+            nodes.select('circle').attr('class', n => n.id === d.id ? 'node-circle sel' : 'node-circle');
+            nodes.select('text').attr('class', n => n.id === d.id ? 'node-label sel' : 'node-label');
+        }
+
+        window.highlightEdge = function (srcId, tgtId) {
+            container.selectAll('.link-line').attr('class', l =>
+                (l.source.id === srcId && l.target.id === tgtId) ? 'link-line hl' : 'link-line dim');
+            container.selectAll('.edge-label').attr('class', l =>
+                (l.source.id === srcId && l.target.id === tgtId) ? 'edge-label hl' : 'edge-label');
+            const claim = allClaims.find(c => c.subject_id === srcId && c.object_id === tgtId);
+            if (claim) loadAndShowClaim(claim.id);
+        };
+
+        svg.on('click', () => {
+            selectedNodeId = null;
+            container.selectAll('.link-line').attr('class', 'link-line');
+            container.selectAll('.edge-label').attr('class', 'edge-label');
+            container.selectAll('.node-circle').attr('class', 'node-circle');
+            container.selectAll('.node-label').attr('class', 'node-label');
+            viewStack = [];
+            setContent('<div class="empty-state"><div class="empty-icon">◎</div><div>Click a node to inspect it<br>or search for claims</div></div>');
+        });
+
+        // ═══════════════════════════════════════════════════════
+        //  ZOOM
+        // ═══════════════════════════════════════════════════════
+        function zoomIn() { svg.transition().call(svgZoom.scaleBy, 1.4); }
+        function zoomOut() { svg.transition().call(svgZoom.scaleBy, 0.7); }
+        function resetZoom() { svg.transition().call(svgZoom.transform, d3.zoomIdentity); }
+        function fitGraph() {
+            if (!G.nodes.length) return;
+            const xs = G.nodes.map(n => n.x).filter(Boolean);
+            const ys = G.nodes.map(n => n.y).filter(Boolean);
+            if (!xs.length) return;
+            const x0 = Math.min(...xs), x1 = Math.max(...xs);
+            const y0 = Math.min(...ys), y1 = Math.max(...ys);
+            const pad = 60, cW = W(), cH = H();
+            const scale = Math.min(0.9 * cW / (x1 - x0 + 2 * pad), 0.9 * cH / (y1 - y0 + 2 * pad), 2);
+            svg.transition().duration(700).call(svgZoom.transform,
+                d3.zoomIdentity.translate(cW / 2 - scale * ((x0 + x1) / 2), cH / 2 - scale * ((y0 + y1) / 2)).scale(scale));
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  DATA LOAD
+        // ═══════════════════════════════════════════════════════
+        async function loadAll() {
+            document.getElementById('st-msg').textContent = 'Loading…';
+            try {
+                const dateVal = document.getElementById('filter-date').value;
+                const confVal = parseFloat(document.getElementById('filter-conf').value);
+                const limitVal = document.getElementById('filter-limit').value;
+                let graphUrl = dateVal ? `/graph?at_time=${dateVal}T23:59:59Z` : '/graph';
+
+                const [gr, cr, er] = await Promise.all([fetch(graphUrl), fetch('/claims'), fetch('/entities')]);
+                let rawG = await gr.json();
+                allClaims = (await cr.json()).claims || [];
+                allEntities = (await er.json()).entities || [];
+
+                // Filter edges by confidence
+                rawG.edges = rawG.edges.filter(e => {
+                    const c = allClaims.find(c => c.subject_id === e.source && c.object_id === e.target);
+                    return !c || c.confidence >= confVal;
+                });
+                const activeNodeIds = new Set();
+                rawG.edges.forEach(e => { activeNodeIds.add(e.source); activeNodeIds.add(e.target); });
+                rawG.nodes = rawG.nodes.filter(n => activeNodeIds.has(n.id) || n.type === 'Repository');
+                if (limitVal !== 'all') {
+                    const lim = parseInt(limitVal);
+                    if (rawG.nodes.length > lim) {
+                        rawG.nodes = rawG.nodes.slice(0, lim);
+                        const nset = new Set(rawG.nodes.map(n => n.id));
+                        rawG.edges = rawG.edges.filter(e => nset.has(e.source) && nset.has(e.target));
+                    }
+                }
+                G = rawG;
+
+                // Stats
+                document.getElementById('st-nodes').textContent = G.nodes.length;
+                document.getElementById('st-edges').textContent = G.edges.length;
+                document.getElementById('st-msg').textContent = 'Ready';
+
+                // Legend counts
+                const typeCounts = {};
+                G.nodes.forEach(n => { typeCounts[n.type] = (typeCounts[n.type] || 0) + 1; });
+                ['Issue', 'User', 'Status', 'Boolean', 'Concept', 'Repository', 'Label'].forEach(t => {
+                    const el = document.getElementById('lc-' + t);
+                    if (el) el.textContent = typeCounts[t] || 0;
+                });
+
+                buildGraph();
+            } catch (e) {
+                document.getElementById('st-msg').textContent = 'API unavailable';
+                setContent(`<div class="empty-state">
+      <div class="empty-icon">⚠</div>
+      <div>Could not connect to API.<br>
+      <code style="font-size:10px;color:var(--amber)">uvicorn src.api:app --reload</code></div>
+    </div>`);
+                loadDemoGraph();
+            }
+        }
+
+        function loadDemoGraph() {
+            G = {
+                nodes: [
+                    { id: '1', label: 'Issue-42', type: 'Issue' },
+                    { id: '2', label: 'alice', type: 'User' },
+                    { id: '3', label: 'bob', type: 'User' },
+                    { id: '4', label: 'Closed', type: 'Status' },
+                    { id: '5', label: 'Issue-99', type: 'Issue' },
+                    { id: '6', label: 'deprecation', type: 'Concept' },
+                ],
+                edges: [
+                    { source: '1', target: '2', type: 'created_by' },
+                    { source: '1', target: '4', type: 'relates_to' },
+                    { source: '5', target: '3', type: 'created_by' },
+                    { source: '2', target: '6', type: 'discusses' },
+                    { source: '5', target: '1', type: 'relates_to' },
+                ]
+            };
+            allEntities = G.nodes.map(n => ({ id: n.id, name: n.label, type: n.type }));
+            document.getElementById('st-nodes').textContent = G.nodes.length;
+            document.getElementById('st-edges').textContent = G.edges.length;
+            document.getElementById('st-msg').textContent = 'Demo mode';
+            buildGraph();
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  INIT
+        // ═══════════════════════════════════════════════════════
+        loadAll();
+    </script>
+</body>
+
+</html>
